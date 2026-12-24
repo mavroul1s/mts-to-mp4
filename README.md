@@ -1,5 +1,7 @@
 # MTS to MP4
 
+**[Open the app](https://mavroul1s.github.io/REPO-NAME/)**
+
 Drop `.mts` / `.m2ts` videos, save them as `.mp4`. Everything runs in your browser; nothing is uploaded.
 
 - Video is copied bit for bit: same quality, resolution, frame rate and interlacing.
