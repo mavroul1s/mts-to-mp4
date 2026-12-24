@@ -1,6 +1,6 @@
 # MTS to MP4
 
-**[Open the app](https://mavroul1s.github.io/REPO-NAME/)**
+**[Open the app](https://mavroul1s.github.io/mts-to-mp4/)**
 
 Drop `.mts` / `.m2ts` videos, save them as `.mp4`. Everything runs in your browser; nothing is uploaded.
 
@@ -15,7 +15,7 @@ Create an empty public repo, then run this inside the folder:
 
     git init && git add . && git commit -m "First version"
     git branch -M main
-    git remote add origin https://github.com/mavroul1s/REPO-NAME.git
+    git remote add origin https://github.com/mavroul1s/mts-to-mp4.git
     git push -u origin main
 
 Then: Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
