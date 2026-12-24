@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MP4</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Gentium+Book+Plus:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--linen:#fbf6e7;--moss:#3d4a2c;--leaf:#647a3e;--butter:#ecc757;--rose:#a85f6d;--sky:#a9c3c4}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--moss);font:17px/1.55 "Gentium Book Plus",Georgia,serif;
+ background-color:#dfe4cf;background-image:linear-gradient(90deg,#b7c49c55 50%,transparent 0),linear-gradient(#b7c49c55 50%,transparent 0);background-size:44px 44px;padding:40px 0}
+main{width:min(94%,920px);margin:auto;background:var(--linen);border-radius:6px;padding:clamp(24px,5vw,56px);
+ display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:48px;align-items:start;outline:2px dashed var(--leaf);outline-offset:-12px}
+.window{border-radius:999px 999px 8px 8px;border:10px solid var(--linen);box-shadow:0 0 0 2px var(--leaf);overflow:hidden;aspect-ratio:13/24;background:var(--sky)}
+.window img{display:block;width:100%;height:100%;object-fit:cover}
+h1{font:400 clamp(34px,5vw,50px)/1.08 "IM Fell English",Georgia,serif;margin:8px 0 12px}
+#drop{display:block;width:100%;margin:24px 0 16px;padding:36px 16px;cursor:pointer;font:italic 25px "IM Fell English",Georgia,serif;color:var(--moss);
+ background:#f3ecd4;border:2px dashed var(--leaf);border-radius:120px 120px 14px 14px}
+#drop small{display:block;font:15px "Gentium Book Plus",Georgia,serif;margin-top:4px}
+body.over #drop{background:var(--butter)}
+fieldset{border:0;padding:0;margin:0;font-size:15px}legend{padding:0;margin-bottom:4px}label{display:block;cursor:pointer}
+input{accent-color:var(--rose)}
+ul{list-style:none;padding:0;margin:24px 0 0}
+li{border-top:1px solid #647a3e66;padding:14px 0}
+.name{font-weight:700;overflow-wrap:anywhere}
+.bar{height:8px;background:#e6e0c6;border-radius:8px;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--leaf);transition:width .3s}
+.save{display:inline-block;margin-top:6px;padding:8px 20px;border-radius:30px;background:var(--butter);color:var(--moss);font-weight:700;text-decoration:none}
+.error{color:#8c3345}
+:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
+@media(max-width:700px){body{padding:12px 0}main{grid-template-columns:minmax(0,1fr);gap:20px}.window{width:170px;margin:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.sticker{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 4px 5px #3d4a2c55);height:auto;pointer-events:none}
+main{position:relative}
+body{position:relative;padding:160px 0;overflow-x:hidden;display:flex;flex-direction:column;justify-content:center}
+main{position:relative;z-index:1;align-items:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#drop{margin:0;padding:90px 16px}
+.sticker{position:absolute;top:0;left:0;width:100px;height:130px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 4px 5px #3d4a2c55)}
+.daisy{position:absolute;width:92px;height:auto;pointer-events:none;filter:drop-shadow(0 4px 5px #3d4a2c55)}
+.d1{top:-30px;left:-24px;transform:rotate(-14deg)}.d2{top:-24px;right:-18px;transform:rotate(16deg)}.d3{bottom:-28px;right:30px;transform:rotate(8deg)}
+@media(max-width:700px){body{padding:150px 0}.sticker{width:64px;height:83px}.daisy{width:60px}.d1{left:-4px}.d2{right:-2px}}
+html{overflow-x:hidden}
+</style>
+</head>
+<body>
+<main>
+  <div class="window"><img src="daisies.jpg" alt="Painted daisies against a blue sky"></div>
+  <div>
+    <h1 class="sr">MP4 converter</h1>
+    <button id="drop" type="button">Drop videos</button>
+    <input id="pick" type="file" accept=".mts,.m2ts,.MTS,.M2TS" multiple hidden>
+    <ul id="list" aria-live="polite"></ul>
+  </div>
+  <img class="daisy d1" src="stickers/daisy1.webp" alt="">
+  <img class="daisy d2" src="stickers/daisy2.webp" alt="">
+  <img class="daisy d3" src="stickers/daisy3.webp" alt="">
+</main>
+
+
+<script src="vendor/ffmpeg.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const here = p => new URL(p, location.href).href;
+let current = null, queue = Promise.resolve(), waiting = 0;
+
+async function convert(file, li, sound) {
+  const status = li.querySelector('.status'), bar = li.querySelector('i');
+  // a fresh engine for every file frees its memory afterwards
+  let f, loaded = false;
+  try {
+    if (location.protocol === 'file:') throw new Error('opened as a file');
+        current = file;
+    f = new FFmpegWASM.FFmpeg();
+    f.on('progress', ({progress}) => bar.style.width = Math.min(100, Math.max(0, progress * 100)) + '%');
+    await f.load({coreURL: here('vendor/ffmpeg-core.js'), wasmURL: here('vendor/ffmpeg-core.wasm')});
+    loaded = true;
+        await f.createDir('/in');
+    await f.mount('WORKERFS', {files: [file]}, '/in');
+    const code = await f.exec(['-i', '/in/' + file.name, '-map', '0:v:0', '-map', '0:a?',
+      '-c:v', 'copy', ...(sound === 'copy' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '320k']),
+      '-use_editlist', '0', '-movflags', '+faststart', 'out.mp4']);
+    if (code !== 0) throw new Error('ffmpeg ' + code);
+    const data = await f.readFile('out.mp4');
+    const a = document.createElement('a');
+    a.className = 'save';
+    a.download = file.name.replace(/\.[^.]+$/, '') + '.mp4';
+    a.href = URL.createObjectURL(new Blob([data], {type: 'video/mp4'}));
+    a.textContent = 'Save';
+    bar.style.width = '100%';
+        li.append(a);
+  } catch (e) {
+    console.error(e);
+    status.className = 'status error';
+    status.textContent = location.protocol === 'file:' ? 'Open the website link' : !loaded ? 'Reload the page' : 'Couldn’t convert';
+    status.title = String(e.message || e);
+  } finally {
+    current = null;
+    waiting--;
+    f?.terminate();
+  }
+}
+
+function add(files) {
+  const sound = 'aac';
+  for (const file of files) {
+    const li = document.createElement('li');
+    li.innerHTML = '<div class="name"></div><div class="bar"><i></i></div><div class="status"></div>';
+    li.querySelector('.name').textContent = file.name;
+    $('#list').append(li);
+    if (!/\.(mts|m2ts)$/i.test(file.name) || file.size > 1.8e9) {
+      const s = li.querySelector('.status');
+      s.className = 'status error';
+      s.textContent = file.size > 1.8e9 ? 'Over 1.8 GB' : '.mts only';
+      continue;
+    }
+    waiting++;
+    queue = queue.then(() => convert(file, li, sound));
+  }
+}
+
+$('#drop').onclick = () => $('#pick').click();
+$('#pick').onchange = e => { add(e.target.files); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); add(e.dataTransfer.files); });
+addEventListener('beforeunload', e => { if (waiting) e.preventDefault(); });
+
+// copies of the shop stickers, scattered everywhere except over the white frame
+function scatter() {
+  document.querySelectorAll('.sticker').forEach(el => el.remove());
+  const m = $('main'), W = document.body.clientWidth, H = Math.max(document.body.offsetHeight, innerHeight);
+  const small = W <= 700, w = small ? 64 : 100, h = w * 1.3;
+  const placed = [{x: m.offsetLeft, y: m.offsetTop, w: m.offsetWidth, h: m.offsetHeight}];
+  // every design once, in a random order; phones show fewer
+  const names = ['flowers', 'bakery', 'books', 'restaurant', ...Array.from({length: 8}, (_, i) => 'plant' + (i + 1))]
+    .sort(() => Math.random() - 0.5).slice(0, small ? 6 : 12);
+  let n = 0;
+  for (let i = 0; i < 6000 && n < names.length; i++) {
+    const x = Math.random() * (W - w), y = Math.random() * (H - h);
+    const gap = Math.max(4, 90 - i / 30);
+    if (placed.some((o, j) => { const g = j ? gap : 4; return x < o.x + o.w + g && o.x < x + w + g && y < o.y + o.h + g && o.y < y + h + g; })) continue;
+    placed.push({x, y, w, h});
+    const el = new Image();
+    el.src = `stickers/${names[n++]}.webp`;
+    el.alt = '';
+    el.className = 'sticker';
+    el.style.transform = `translate(${x}px, ${y}px) rotate(${Math.random() * 24 - 12}deg)`;
+    document.body.append(el);
+  }
+}
+let last = '';
+function refresh() {
+  const key = [innerWidth, innerHeight, $('main').offsetHeight].join();
+  if (key !== last) { last = key; scatter(); }
+}
+addEventListener('load', () => {
+  new ResizeObserver(refresh).observe($('main'));
+  addEventListener('resize', refresh);
+});
+</script>
+</body>
+</html>
